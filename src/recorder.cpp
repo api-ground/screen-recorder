@@ -231,7 +231,9 @@ void Recorder::Worker(RecorderConfig cfg) {
                     RenderSynthFrame(synthBuf, w, h, (int)frameIndex);
                     haveFrame = true;
                 } else {
-                    if (cap->Grab(cfg.showCursor)) haveFrame = true;
+                    cap->Grab(cfg.showCursor);
+                    // CFR output: duplicate the last captured image when the desktop is static
+                    haveFrame = cap->HasContent();
                 }
                 if (!haveFrame) {
                     Sleep(1);
@@ -271,6 +273,15 @@ void Recorder::Worker(RecorderConfig cfg) {
                 }
                 if (wait > Clock::duration::zero()) waiter.WaitFor(wait);
             }
+        }
+
+        // A stop before the first frame still yields a playable file
+        if (res.error.empty() && lastFrame < 0 && haveFrame) {
+            if (synthetic) RenderSynthFrame(synthBuf, w, h, 0);
+            const void* data = synthetic ? (const void*)synthBuf.data() : (const void*)cap->Bits();
+            enc.WriteVideo(data, 0, frameDur);
+            lastFrame = 0;
+            framesWritten = 1;
         }
 
         // Drain audio to match the final video frame boundary

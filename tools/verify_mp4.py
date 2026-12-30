@@ -92,6 +92,10 @@ def main():
                     failures.append(f"{name}: audio codec is {a.get('codec_name')}, expected aac")
                 if int(a.get("channels", 0)) != 2:
                     failures.append(f"{name}: audio channels {a.get('channels')}, expected 2")
+                adur = float(a.get("duration") or 0)
+                if adur and abs(adur - vdur) > 0.12:
+                    failures.append(f"{name}: A/V length mismatch video={vdur:.3f}s audio={adur:.3f}s")
+                print(f"[ffprobe]   audio duration {adur:.3f}s (video {vdur:.3f}s, delta {abs(adur-vdur)*1000:.0f}ms)")
 
         print(
             f"[ffprobe] {name}: {v.get('codec_name')} {v.get('width')}x{v.get('height')} "

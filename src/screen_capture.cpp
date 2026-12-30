@@ -64,10 +64,15 @@ bool ScreenCapturer::Init(const RECT& rect, std::wstring& err) {
     memset(bits_, 0, (size_t)width_ * (size_t)height_ * 4u);
 
     dxgiTried_ = false;
-    if (TryInitDxgi()) {
-        return true;
+    bool dxgi = TryInitDxgi();
+    // Seed one real frame so a perfectly static desktop still records immediately
+    {
+        HDC screen = GetDC(nullptr);
+        BitBlt(memDc_, 0, 0, width_, height_, screen, rect_.left, rect_.top, SRCCOPY);
+        ReleaseDC(nullptr, screen);
+        hasContent_ = true;
     }
-    // GDI fallback is always available
+    (void)dxgi;
     return true;
 }
 
@@ -189,6 +194,7 @@ bool ScreenCapturer::GrabGdi(bool showCursor) {
     BOOL ok = BitBlt(memDc_, 0, 0, width_, height_, screen, rect_.left, rect_.top, SRCCOPY);
     ReleaseDC(nullptr, screen);
     if (!ok) return false;
+    hasContent_ = true;
     if (showCursor) {
         ComposeCursor();
     } else {
@@ -246,12 +252,14 @@ bool ScreenCapturer::GrabDxgi(bool showCursor) {
 
     if (newFrame) {
         CopyCleanToDib();
+        hasContent_ = true;
         if (showCursor) ComposeCursor();
         else { lastCursorVisible_ = false; lastCursorHandle_ = nullptr; }
         return true;
     }
     if (showCursor && hasClean_ && CursorMoved()) {
         CopyCleanToDib();
+        hasContent_ = true;
         ComposeCursor();
         return true;
     }
