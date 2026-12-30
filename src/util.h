@@ -16,6 +16,9 @@ void RevealInExplorer(const std::wstring& file);
 std::wstring FileNameOf(const std::wstring& path);
 unsigned long long FileSizeOf(const std::wstring& path);
 
+// Saves a 32-bit BGRA top-down buffer as a PNG file (WIC).
+bool SavePngBgra(const std::wstring& path, const BYTE* bgraTopDown, int width, int height);
+
 // Simple settings file stored under %APPDATA%\ScreenRecorder\settings.ini
 class SettingsStore {
 public:

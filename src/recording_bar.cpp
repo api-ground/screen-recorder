@@ -1,5 +1,6 @@
 #include "recording_bar.h"
 #include "util.h"
+#include "ui_draw.h"
 
 namespace {
 constexpr const wchar_t* kClassName = L"SRRecordingBar";
@@ -26,7 +27,7 @@ bool RecordingBar::Create(HWND owner) {
     dpi_ = forcedDpi_ > 0 ? forcedDpi_ : (int)GetDpiForWindow(owner);
     if (dpi_ <= 0) dpi_ = 96;
     fonts_.Create(dpi_);
-    width_ = ui::ScaleForDpi(232, dpi_);
+    width_ = ui::ScaleForDpi(260, dpi_);
     height_ = ui::ScaleForDpi(48, dpi_);
     hwnd_ = CreateWindowExW(WS_EX_TOPMOST | WS_EX_TOOLWINDOW, kClassName, L"Screen Recorder Bar", WS_POPUP,
                             0, 0, width_, height_, owner, nullptr, GetModuleHandleW(nullptr), this);
@@ -131,13 +132,13 @@ void RecordingBar::Paint(HDC hdc) {
 
     // Timer
     std::wstring t = FormatClock(elapsedMs_);
-    RECT tr{ui::ScaleForDpi(34, dpi_), 0, ui::ScaleForDpi(126, dpi_), height_};
+    RECT tr{ui::ScaleForDpi(34, dpi_), 0, ui::ScaleForDpi(118, dpi_), height_};
     ui::DrawString(dc, t, tr, paused_ ? ui::Theme::textSecondary : ui::Theme::text, fonts_.bodySemibold,
                    DT_LEFT | DT_VCENTER | DT_SINGLELINE);
 
     // FPS label
     std::wstring fpsText = paused_ ? L"일시정지" : FormatFmt(L"%d FPS", fps_);
-    RECT fr{ui::ScaleForDpi(126, dpi_), 0, pauseRect_.left - ui::ScaleForDpi(4, dpi_), height_};
+    RECT fr{ui::ScaleForDpi(122, dpi_), 0, pauseRect_.left - ui::ScaleForDpi(6, dpi_), height_};
     ui::DrawString(dc, fpsText, fr, paused_ ? RGB(0xE0, 0xA3, 0x4A) : ui::Theme::textMuted, fonts_.caption,
                    DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
 
@@ -185,6 +186,33 @@ void RecordingBar::Paint(HDC hdc) {
     }
 
     bb.Commit(hdc, width_, height_);
+}
+
+bool RecordingBar::RenderPreview(const std::wstring& path) {
+    if (width_ <= 0 || height_ <= 0) return false;
+    BITMAPINFO bi{};
+    bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    bi.bmiHeader.biWidth = width_;
+    bi.bmiHeader.biHeight = -height_;
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    bi.bmiHeader.biCompression = BI_RGB;
+    HDC screen = GetDC(nullptr);
+    HDC mem = CreateCompatibleDC(screen);
+    void* bits = nullptr;
+    HBITMAP dib = CreateDIBSection(mem, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+    bool ok = false;
+    if (dib && bits) {
+        HGDIOBJ old = SelectObject(mem, dib);
+        Paint(mem);
+        GdiFlush();
+        SelectObject(mem, old);
+        ok = SavePngBgra(path, reinterpret_cast<const BYTE*>(bits), width_, height_);
+    }
+    if (dib) DeleteObject(dib);
+    DeleteDC(mem);
+    ReleaseDC(nullptr, screen);
+    return ok;
 }
 
 LRESULT CALLBACK RecordingBar::WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {

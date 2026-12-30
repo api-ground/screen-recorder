@@ -897,13 +897,13 @@ int RunPreview(const std::wstring& outDir) {
             WaitPump(400);
             w.ApplyPreviewVariant(0);
             WaitPump(250);
-            if (CaptureWindowPng(w.hwnd(), outDir + L"\\ui_01_main_idle.png")) written++;
+            if (w.RenderPreview(outDir + L"\\ui_01_main_idle.png")) written++;
             w.ApplyPreviewVariant(1);
             WaitPump(250);
-            if (CaptureWindowPng(w.hwnd(), outDir + L"\\ui_02_main_region_status.png")) written++;
+            if (w.RenderPreview(outDir + L"\\ui_02_main_region_status.png")) written++;
             w.ApplyPreviewVariant(2);
             WaitPump(250);
-            if (CaptureWindowPng(w.hwnd(), outDir + L"\\ui_03_main_144fps.png")) written++;
+            if (w.RenderPreview(outDir + L"\\ui_03_main_144fps.png")) written++;
             w.Destroy();
             WaitPump(120);
         } else {
@@ -922,10 +922,10 @@ int RunPreview(const std::wstring& outDir) {
                 bar.ShowFor(mon, 60, false);
                 bar.SetState(83000, false);
                 WaitPump(200);
-                if (CaptureWindowPng(bar.hwnd(), outDir + L"\\ui_04_recording_bar.png")) written++;
+                if (bar.RenderPreview(outDir + L"\\ui_04_recording_bar.png")) written++;
                 bar.SetState(95000, true);
                 WaitPump(200);
-                if (CaptureWindowPng(bar.hwnd(), outDir + L"\\ui_05_recording_bar_paused.png")) written++;
+                if (bar.RenderPreview(outDir + L"\\ui_05_recording_bar_paused.png")) written++;
                 bar.Destroy();
             }
             DestroyWindow(owner);

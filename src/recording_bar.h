@@ -15,6 +15,7 @@ public:
     void Hide();
     void SetState(long long elapsedMs, bool paused);
     void SetExcludeFromCapture(bool exclude);
+    bool RenderPreview(const std::wstring& path);
     HWND hwnd() const { return hwnd_; }
 
 private:

@@ -1175,3 +1175,30 @@ void MainWindow::OpenOverlayDemo() {
 void MainWindow::GetCaptureRectForPreview(RECT& out) const {
     out = monitors_[0].rc;
 }
+
+bool MainWindow::RenderPreview(const std::wstring& path) {
+    if (width_ <= 0 || height_ <= 0) return false;
+    BITMAPINFO bi{};
+    bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+    bi.bmiHeader.biWidth = width_;
+    bi.bmiHeader.biHeight = -height_;
+    bi.bmiHeader.biPlanes = 1;
+    bi.bmiHeader.biBitCount = 32;
+    bi.bmiHeader.biCompression = BI_RGB;
+    HDC screen = GetDC(nullptr);
+    HDC mem = CreateCompatibleDC(screen);
+    void* bits = nullptr;
+    HBITMAP dib = CreateDIBSection(mem, &bi, DIB_RGB_COLORS, &bits, nullptr, 0);
+    bool ok = false;
+    if (dib && bits) {
+        HGDIOBJ old = SelectObject(mem, dib);
+        Paint(mem);
+        GdiFlush();
+        SelectObject(mem, old);
+        ok = SavePngBgra(path, reinterpret_cast<const BYTE*>(bits), width_, height_);
+    }
+    if (dib) DeleteObject(dib);
+    DeleteDC(mem);
+    ReleaseDC(nullptr, screen);
+    return ok;
+}

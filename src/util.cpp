@@ -5,6 +5,7 @@
 #include <shlwapi.h>
 #include <shellapi.h>
 #include <knownfolders.h>
+#include <wincodec.h>
 
 std::string WideToUtf8(const std::wstring& s) {
     if (s.empty()) return {};
@@ -152,4 +153,33 @@ void SettingsStore::SetBool(const wchar_t* key, bool v) {
 void SettingsStore::SetString(const wchar_t* key, const std::wstring& v) {
     if (path_.empty()) return;
     WritePrivateProfileStringW(L"settings", key, v.c_str(), path_.c_str());
+}
+
+bool SavePngBgra(const std::wstring& path, const BYTE* bgraTopDown, int width, int height) {
+    if (!bgraTopDown || width <= 0 || height <= 0) return false;
+    std::vector<BYTE> bgr((size_t)width * (size_t)height * 3u);
+    for (size_t i = 0, n = (size_t)width * (size_t)height; i < n; i++) {
+        bgr[i * 3 + 0] = bgraTopDown[i * 4 + 0];
+        bgr[i * 3 + 1] = bgraTopDown[i * 4 + 1];
+        bgr[i * 3 + 2] = bgraTopDown[i * 4 + 2];
+    }
+    ComPtr<IWICImagingFactory> fac;
+    HRESULT hr = CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&fac));
+    if (FAILED(hr)) return false;
+    ComPtr<IWICStream> stream;
+    if (FAILED(fac->CreateStream(&stream))) return false;
+    if (FAILED(stream->InitializeFromFilename(path.c_str(), GENERIC_WRITE))) return false;
+    ComPtr<IWICBitmapEncoder> enc;
+    if (FAILED(fac->CreateEncoder(GUID_ContainerFormatPng, nullptr, &enc))) return false;
+    if (FAILED(enc->Initialize(stream.Get(), WICBitmapEncoderNoCache))) return false;
+    ComPtr<IWICBitmapFrameEncode> frame;
+    ComPtr<IPropertyBag2> props;
+    if (FAILED(enc->CreateNewFrame(&frame, &props))) return false;
+    if (FAILED(frame->Initialize(props.Get()))) return false;
+    frame->SetSize((UINT)width, (UINT)height);
+    WICPixelFormatGUID fmt = GUID_WICPixelFormat24bppBGR;
+    frame->SetPixelFormat(&fmt);
+    if (FAILED(frame->WritePixels((UINT)height, (UINT)width * 3u, (UINT)bgr.size(), bgr.data()))) return false;
+    if (FAILED(frame->Commit())) return false;
+    return SUCCEEDED(enc->Commit());
 }

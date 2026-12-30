@@ -31,6 +31,7 @@ public:
     bool StartRecordingForTest();
     void OpenOverlayDemo();
     void GetCaptureRectForPreview(RECT& out) const;
+    bool RenderPreview(const std::wstring& path);
 
     static LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
     LRESULT Handle(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp);
