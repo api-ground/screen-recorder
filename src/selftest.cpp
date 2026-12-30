@@ -28,7 +28,7 @@ RECT PrimaryMonitorRect() {
     bool have = false;
     std::pair<RECT*, bool*> pair(&out, &have);
     EnumDisplayMonitors(nullptr, nullptr, [](HMONITOR mon, HDC, LPRECT r, LPARAM lp) -> BOOL {
-        auto* pr = reinterpret_cast<std::pair<RECT*, bool*>>(lp);
+        auto* pr = reinterpret_cast<std::pair<RECT*, bool*>*>(lp);
         MONITORINFO mi{};
         mi.cbSize = sizeof(mi);
         if (!GetMonitorInfoW(mon, &mi)) return TRUE;
@@ -50,7 +50,7 @@ RECT VirtualBounds() {
     bool have = false;
     std::pair<RECT*, bool*> pair(&u, &have);
     EnumDisplayMonitors(nullptr, nullptr, [](HMONITOR, HDC, LPRECT r, LPARAM lp) -> BOOL {
-        auto* pr = reinterpret_cast<std::pair<RECT*, bool*>>(lp);
+        auto* pr = reinterpret_cast<std::pair<RECT*, bool*>*>(lp);
         if (!*pr->second) {
             *pr->first = *r;
             *pr->second = true;
