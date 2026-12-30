@@ -151,7 +151,7 @@ void MainWindow::LoadSettings() {
     }
 }
 
-void MainWindow::SaveSettings() const {
+void MainWindow::SaveSettings() {
     settings_.SetString(L"SaveDir", saveDir_);
     settings_.SetInt(L"Mode", mode_);
     settings_.SetInt(L"Monitor", monitorIndex_);
@@ -497,7 +497,7 @@ void MainWindow::DrawStartButton(HDC dc) {
     ui::DrawString(dc, label, trect, ui::Theme::onAccent, fonts_.bodySemibold, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
 
     RECT hr{rcStart_.right - S(54), rcStart_.top, rcStart_.right - S(14), rcStart_.bottom};
-    ui::DrawString(dc, L"F9", hr, RGB(0xFF, 0xD6, 0xD7), fonts_.small, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+    ui::DrawString(dc, L"F9", hr, RGB(0xFF, 0xD6, 0xD7), fonts_.caption, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
 }
 
 void MainWindow::DrawStatusCard(HDC dc) {
@@ -520,7 +520,7 @@ void MainWindow::DrawStatusCard(HDC dc) {
         ui::DrawString(dc, statusText_, tr, ui::Theme::text, fonts_.bodySemibold,
                        DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
         RECT tr2{rcStatus_.left + S(42), rcStatus_.top + S(25), rcOpenVideo_.left - S(8), rcStatus_.bottom - S(5)};
-        ui::DrawString(dc, statusDetail_, tr2, ui::Theme::textSecondary, fonts_.small,
+        ui::DrawString(dc, statusDetail_, tr2, ui::Theme::textSecondary, fonts_.caption,
                        DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
         DrawButton(dc, rcOpenVideo_, L"열기", ID_OPEN_VIDEO);
         DrawButton(dc, rcOpenFolder_, L"폴더", ID_OPEN_FOLDER);
@@ -542,7 +542,7 @@ void MainWindow::DrawStatusCard(HDC dc) {
 
 void MainWindow::DrawFooter(HDC dc) {
     RECT r{0, S(yFooter_), width_, S(yFooter_ + 14)};
-    ui::DrawString(dc, L"F9 녹화 시작 / 정지   ·   F10 일시정지 / 재개", r, ui::Theme::textMuted, fonts_.small,
+    ui::DrawString(dc, L"F9 녹화 시작 / 정지   ·   F10 일시정지 / 재개", r, ui::Theme::textMuted, fonts_.caption,
                    DT_CENTER | DT_VCENTER | DT_SINGLELINE);
 }
 

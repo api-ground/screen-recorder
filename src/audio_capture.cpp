@@ -134,7 +134,7 @@ bool AudioCapture::Start(bool loopback, const std::wstring& deviceId, std::wstri
         if (thread_.joinable()) thread_.join();
         return false;
     }
-    err = deviceName_;
+    err = name_;
     return true;
 }
 

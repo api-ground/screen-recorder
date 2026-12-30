@@ -1,5 +1,6 @@
 #pragma once
 #include "common.h"
+#include <commctrl.h>
 
 namespace ui {
 
@@ -20,6 +21,7 @@ struct Theme {
     static constexpr COLORREF switchOn = RGB(0xE8, 0xE8, 0xEC);
     static constexpr COLORREF switchKnobOff = RGB(0x8C, 0x8C, 0x96);
     static constexpr COLORREF success = RGB(0x56, 0xC8, 0x93);
+    static constexpr COLORREF danger = RGB(0xE5, 0x48, 0x4D);
 };
 
 struct Fonts {
@@ -29,7 +31,7 @@ struct Fonts {
     HFONT title = nullptr;
     HFONT button = nullptr;
     HFONT timer = nullptr;
-    HFONT small = nullptr;
+    HFONT caption = nullptr;
     void Create(int dpi);
     void Destroy();
 };

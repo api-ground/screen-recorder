@@ -138,7 +138,7 @@ void RecordingBar::Paint(HDC hdc) {
     // FPS label
     std::wstring fpsText = paused_ ? L"일시정지" : FormatFmt(L"%d FPS", fps_);
     RECT fr{ui::ScaleForDpi(126, dpi_), 0, pauseRect_.left - ui::ScaleForDpi(4, dpi_), height_};
-    ui::DrawString(dc, fpsText, fr, paused_ ? RGB(0xE0, 0xA3, 0x4A) : ui::Theme::textMuted, fonts_.small,
+    ui::DrawString(dc, fpsText, fr, paused_ ? RGB(0xE0, 0xA3, 0x4A) : ui::Theme::textMuted, fonts_.caption,
                    DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
 
     // Pause / resume button

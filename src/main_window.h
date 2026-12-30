@@ -3,6 +3,7 @@
 #include "ui_draw.h"
 #include "dropdown.h"
 #include "recorder.h"
+#include "audio_capture.h"
 #include "region_overlay.h"
 #include "recording_bar.h"
 #include "util.h"
@@ -68,7 +69,7 @@ private:
 
     // setup
     void LoadSettings();
-    void SaveSettings() const;
+    void SaveSettings();
     void RefreshMonitors();
     void RefreshMicDevices();
     void RefreshWindows();

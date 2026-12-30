@@ -19,7 +19,7 @@ void Fonts::Create(int dpi) {
     title = mk(12, FW_SEMIBOLD);
     button = mk(10, FW_SEMIBOLD);
     timer = mk(14, FW_SEMIBOLD);
-    small = mk(8, FW_NORMAL);
+    caption = mk(8, FW_NORMAL);
 }
 
 void Fonts::Destroy() {
@@ -35,7 +35,7 @@ void Fonts::Destroy() {
     del(title);
     del(button);
     del(timer);
-    del(small);
+    del(caption);
 }
 
 void FillRect(HDC hdc, const RECT& r, COLORREF color) {
