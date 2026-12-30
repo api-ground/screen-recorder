@@ -608,7 +608,7 @@ bool DecodeFirstNv12Frame(const std::wstring& path, int& outW, int& outH, int& o
         const size_t need = (size_t)stride * (size_t)h * 3u / 2u;
         if ((size_t)len < need) {
             buf->Unlock();
-            err = WideToUtf8(FormatFmt(L"decoded NV12 buffer too small: %u bytes (need %zu)", (unsigned)len, need));
+            err = FormatFmt(L"decoded NV12 buffer too small: %u bytes (need %zu)", (unsigned)len, need);
             return false;
         }
         outW = (int)w;
