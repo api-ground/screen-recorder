@@ -16,6 +16,7 @@ struct RecorderConfig {
     int synthWidth = 0;
     int synthHeight = 0;
     bool disableAudio = false;   // encoder-only test
+    bool forceSilentAudio = false; // selftest: mux an AAC track of silence without a device
 };
 
 struct RecorderResult {

@@ -75,8 +75,8 @@ def main():
             expected_fps = 60
         elif name == "screen_window_60":
             expected_fps = 60
-        if expected_fps is not None and r_fps_val != expected_fps:
-            failures.append(f"{name}: ffprobe r_frame_rate={r_fps} (avg {avg_fps}), expected {expected_fps}/1")
+        if expected_fps is not None and abs(float(r_fps_val) - expected_fps) > 0.05:
+            failures.append(f"{name}: ffprobe r_frame_rate={r_fps} (avg {avg_fps}), expected ~{expected_fps}")
 
         dur_ms_expected = int(info.get("durationMs", 0))
         if dur_ms_expected and abs(vdur * 1000 - dur_ms_expected) > 200:

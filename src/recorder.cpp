@@ -148,7 +148,7 @@ void Recorder::Worker(RecorderConfig cfg) {
             }
         }
         res.audioNote = note;
-        const bool withAudio = sysOn || micOn;
+        const bool withAudio = sysOn || micOn || cfg.forceSilentAudio;
 
         // ---- Encoder ----
         EncoderConfig ec;

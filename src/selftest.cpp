@@ -369,6 +369,13 @@ void AddInfo(CaseResult& c, const char* k, const std::string& v) {
     c.info.push_back({k, v});
 }
 
+// Media Foundation reduces frame-rate ratios (e.g. 10000000/83333 for 120 fps), so compare numerically.
+bool FpsMatches(UINT num, UINT den, int expected) {
+    if (den == 0) return false;
+    double v = (double)num / (double)den;
+    return std::abs(v - (double)expected) <= 0.05;
+}
+
 // ---------------------------------------------------------------- PNG helpers
 
 bool SavePng24(const std::wstring& path, const BYTE* bgraTopDown, int w, int h) {
@@ -561,7 +568,7 @@ int RunSelftest(const std::wstring& outDir) {
         AddCheck(c, "video_h264", p.hasVideo && p.videoIsH264, p.videoSubtype);
         AddCheck(c, "frame_size", p.width == s.w && p.height == s.h,
                  WideToUtf8(FormatFmt(L"%dx%d (expected %dx%d)", p.width, p.height, s.w, s.h)));
-        bool fpsMatch = p.fpsDen != 0 && p.fpsNum == (UINT)s.fps && p.fpsDen == 1;
+        bool fpsMatch = FpsMatches(p.fpsNum, p.fpsDen, s.fps);
         AddCheck(c, "frame_rate_attr", fpsMatch,
                  WideToUtf8(FormatFmt(L"%u/%u", p.fpsNum, p.fpsDen)));
         bool durOk = p.durationMs >= (long long)s.durMs * 0.7 && p.durationMs <= (long long)s.durMs + 600;
@@ -583,6 +590,45 @@ int RunSelftest(const std::wstring& outDir) {
         logLine(FormatFmt(L"[case] %hs -> %s | %dx%d@%d bitrate=%u level=%u frames=%d/%d achieved=%.1f probeSamples=%d dur=%lldms sz=%llu",
                           s.name, c.ok ? L"PASS" : L"FAIL", s.w, s.h, s.fps, r.bitrate, r.level,
                           r.framesWritten, r.framesExpected, r.achievedFps, p.videoSamples, p.durationMs, p.fileSize));
+        for (auto& chk : c.checks) {
+            if (!chk.ok) logLine(L"    FAILED check: " + Utf8ToWide(chk.name) + L" :: " + Utf8ToWide(chk.detail));
+        }
+        cases.push_back(std::move(c));
+    }
+
+    // ---------- 1b) AAC track muxing without a capture device (silence) ----------
+    {
+        CaseResult c;
+        c.name = "enc_720p60_aac_silent";
+        std::wstring path = outDir + L"\\enc_720p60_aac_silent.mp4";
+        c.file = J(FileNameOf(path));
+        RunSpec spec;
+        spec.cfg.useSynthetic = true;
+        spec.cfg.synthWidth = 1280;
+        spec.cfg.synthHeight = 720;
+        spec.cfg.fps = 60;
+        spec.cfg.quality = 1;
+        spec.cfg.forceSilentAudio = true;
+        spec.cfg.outputPath = path;
+        spec.cfg.maxDurationMs = 1500;
+        spec.wallMs = 60000;
+        RecorderResult r = RunRecorderSync(spec);
+        ProbeMp4Result p = ProbeMp4(path);
+        AddCheck(c, "recorder_ok", r.ok, J(r.ok ? L"" : r.error));
+        AddCheck(c, "mp4_opens", p.opened, p.error.empty() ? "" : J(p.error));
+        AddCheck(c, "video_h264", p.hasVideo && p.videoIsH264, p.videoSubtype);
+        AddCheck(c, "aac_track", p.hasAudio && p.audioIsAac, p.audioSubtype);
+        AddCheck(c, "aac_stereo_48k", p.audioChannels == 2 && p.audioRate == 48000,
+                 WideToUtf8(FormatFmt(L"ch=%d rate=%d", p.audioChannels, p.audioRate)));
+        AddCheck(c, "duration_ms", p.durationMs >= 1200 && p.durationMs <= 2000,
+                 WideToUtf8(FormatFmt(L"%lld", p.durationMs)));
+        AddInfo(c, "audioTrack", p.hasAudio ? "true" : "false");
+        AddInfo(c, "audioCodec", p.audioSubtype);
+        AddInfo(c, "durationMs", std::to_string(p.durationMs));
+        AddInfo(c, "framesWritten", std::to_string(r.framesWritten));
+        logLine(FormatFmt(L"[case] enc_720p60_aac_silent -> %s | audioTrack=%d(%hs) ch=%d rate=%d frames=%d dur=%lldms",
+                          c.ok ? L"PASS" : L"FAIL", p.hasAudio ? 1 : 0, p.audioSubtype.c_str(), p.audioChannels,
+                          p.audioRate, r.framesWritten, p.durationMs));
         for (auto& chk : c.checks) {
             if (!chk.ok) logLine(L"    FAILED check: " + Utf8ToWide(chk.name) + L" :: " + Utf8ToWide(chk.detail));
         }
@@ -613,7 +659,7 @@ int RunSelftest(const std::wstring& outDir) {
         int ew = monW & ~1, eh = monH & ~1;
         AddCheck(c, "frame_size", p.width == ew && p.height == eh,
                  WideToUtf8(FormatFmt(L"%dx%d (expected %dx%d)", p.width, p.height, ew, eh)));
-        AddCheck(c, "frame_rate_attr", p.fpsDen != 0 && p.fpsNum == 60 && p.fpsDen == 1,
+        AddCheck(c, "frame_rate_attr", FpsMatches(p.fpsNum, p.fpsDen, 60),
                  WideToUtf8(FormatFmt(L"%u/%u", p.fpsNum, p.fpsDen)));
         AddCheck(c, "duration_ms", p.durationMs >= 1600 && p.durationMs <= 2800,
                  WideToUtf8(FormatFmt(L"%lld", p.durationMs)));
@@ -753,7 +799,7 @@ int RunSelftest(const std::wstring& outDir) {
         AddCheck(c, "recorder_ok", r.ok, J(r.ok ? L"" : r.error));
         AddCheck(c, "mp4_opens", p.opened, p.error.empty() ? "" : J(p.error));
         AddCheck(c, "video_h264", p.hasVideo && p.videoIsH264, p.videoSubtype);
-        AddCheck(c, "frame_rate_attr", p.fpsDen != 0 && p.fpsNum == (UINT)f && p.fpsDen == 1,
+        AddCheck(c, "frame_rate_attr", FpsMatches(p.fpsNum, p.fpsDen, f),
                  WideToUtf8(FormatFmt(L"%u/%u", p.fpsNum, p.fpsDen)));
         AddCheck(c, "duration_ms", p.durationMs >= 1600 && p.durationMs <= 2800,
                  WideToUtf8(FormatFmt(L"%lld", p.durationMs)));
