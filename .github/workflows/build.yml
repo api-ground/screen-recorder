@@ -1,0 +1,113 @@
+name: Build ScreenRecorder (Windows x64)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Configure (CMake)
+        shell: pwsh
+        run: cmake -S . -B build -A x64
+
+      - name: Build (Release)
+        shell: pwsh
+        run: cmake --build build --config Release --parallel
+
+      - name: Stage outputs
+        shell: pwsh
+        run: |
+          Remove-Item -Recurse -Force out -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force -Path out\selftest, out\preview | Out-Null
+          Copy-Item build\Release\ScreenRecorder.exe out\ScreenRecorder.exe
+          $fi = Get-Item out\ScreenRecorder.exe
+          Write-Host "EXE size: $($fi.Length) bytes"
+
+      - name: Run selftest
+        shell: pwsh
+        run: |
+          $st = (Resolve-Path .\out\selftest).Path
+          $p = Start-Process -FilePath .\out\ScreenRecorder.exe -ArgumentList '--selftest', $st -Wait -PassThru `
+               -RedirectStandardOutput .\out\selftest\stdout.txt -RedirectStandardError .\out\selftest\stderr.txt
+          Write-Host "selftest exit code: $($p.ExitCode)"
+          Get-Content .\out\selftest\selftest.log -ErrorAction SilentlyContinue | Write-Host
+          Get-Content .\out\selftest\stderr.txt -ErrorAction SilentlyContinue | Write-Host
+          if ($p.ExitCode -ne 0) { throw "selftest failed with exit code $($p.ExitCode)" }
+
+      - name: Run preview screenshots
+        shell: pwsh
+        run: |
+          $pv = (Resolve-Path .\out\preview).Path
+          $p = Start-Process -FilePath .\out\ScreenRecorder.exe -ArgumentList '--preview', $pv -Wait -PassThru `
+               -RedirectStandardOutput .\out\preview\stdout.txt -RedirectStandardError .\out\preview\stderr.txt
+          Write-Host "preview exit code: $($p.ExitCode)"
+          Get-Content .\out\preview\preview.log -ErrorAction SilentlyContinue | Write-Host
+          Get-Content .\out\preview\stderr.txt -ErrorAction SilentlyContinue | Write-Host
+          Get-ChildItem .\out\preview | Format-Table Name, Length -AutoSize | Out-String | Write-Host
+          if ($p.ExitCode -ne 0) { throw "preview failed with exit code $($p.ExitCode)" }
+
+      - name: Download ffprobe
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          Invoke-WebRequest -Uri 'https://www.gyan.dev/ffmpeg/builds/ffmpeg-release-essentials.zip' -OutFile ffmpeg.zip
+          Expand-Archive -Path ffmpeg.zip -DestinationPath ffmpeg -Force
+          $ff = Get-ChildItem ffmpeg -Recurse -Filter ffprobe.exe | Select-Object -First 1
+          Copy-Item $ff.FullName .\out\ffprobe.exe
+          & .\out\ffprobe.exe -version | Select-Object -First 1
+
+      - name: Verify MP4s with ffprobe
+        shell: pwsh
+        run: |
+          python tools\verify_mp4.py out\selftest out\ffprobe.exe
+          if ($LASTEXITCODE -ne 0) { throw "ffprobe verification failed" }
+
+      - name: Checksum and info
+        shell: pwsh
+        run: |
+          $hash = (Get-FileHash .\out\ScreenRecorder.exe -Algorithm SHA256).Hash
+          "SHA256: $hash" | Tee-Object .\out\ScreenRecorder.exe.sha256
+          $size = (Get-Item .\out\ScreenRecorder.exe).Length
+          "Size: $size bytes" | Tee-Object .\out\build-info.txt
+          "Run: $env:GITHUB_RUN_ID / commit $env:GITHUB_SHA" | Tee-Object .\out\build-info.txt -Append
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: screen-recorder-windows-x64
+          path: out/
+
+      - name: Publish GitHub Release v1.0.0
+        if: github.ref == 'refs/heads/main'
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = 'v1.0.0'
+          $notes = @"
+          Screen Recorder v1.0.0 (Windows 10/11 x64, single EXE, no installer)
+
+          - MP4 (H.264 High + AAC 192 kbps) via Windows Media Foundation
+          - Capture: full screen / region (drag overlay) / window area
+          - Audio: system audio (WASAPI loopback) + microphone, mixed
+          - 30 / 60 / 120 / 144 FPS, Standard / High quality, cursor toggle
+          - F9 start/stop, F10 pause/resume, compact floating bar while recording
+          - No Python, no FFmpeg, no runtime installs
+          "@
+          $existing = gh release view $tag 2>$null
+          if ($LASTEXITCODE -ne 0) {
+            gh release create $tag .\out\ScreenRecorder.exe .\out\ScreenRecorder.exe.sha256 --title "Screen Recorder v1.0.0" --notes $notes
+          } else {
+            gh release upload $tag .\out\ScreenRecorder.exe .\out\ScreenRecorder.exe.sha256 --clobber
+          }
+          if ($LASTEXITCODE -ne 0) { throw "release publish failed" }
+          gh release view $tag --json url,assets -q "{url: .url, assets: [.assets[] | {name, size, url: .url}]}"
