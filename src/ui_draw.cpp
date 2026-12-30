@@ -13,7 +13,7 @@ void Fonts::Create(int dpi) {
                            DEFAULT_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS,
                            CLEARTYPE_QUALITY, DEFAULT_PITCH | FF_DONTCARE, L"Segoe UI");
     };
-    section = mk(8, FW_SEMIBOLD);
+    section = mk(9, FW_SEMIBOLD);
     body = mk(10, FW_NORMAL);
     bodySemibold = mk(10, FW_SEMIBOLD);
     title = mk(12, FW_SEMIBOLD);

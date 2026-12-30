@@ -166,6 +166,9 @@ private:
     RECT rcQual_{};
     RECT rcCursorToggle_{};
     RECT rcDirText_{};
+    RECT divAudio_{};
+    RECT divVideo_{};
+    RECT divSave_{};
     RECT rcChangeDir_{};
     RECT rcStart_{};
     RECT rcStatus_{};
@@ -173,5 +176,6 @@ private:
     RECT rcOpenFolder_{};
     int yCapture_ = 0, yAudio_ = 0, yVideo_ = 0, ySave_ = 0, yFooter_ = 0;
     int rowMonitor_ = 0, rowMicDD_ = 0, rowFps_ = 0, rowQual_ = 0, rowCursor_ = 0, rowDir_ = 0;
+    int rowPickRegion_ = 0, rowSys_ = 0, rowMic_ = 0;
     int width_ = 0, height_ = 0;
 };

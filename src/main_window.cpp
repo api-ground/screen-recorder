@@ -244,28 +244,33 @@ void MainWindow::RefreshWindows() {
 
 void MainWindow::Relayout() {
     const int W = kLogicalW;
+    const int row = 36;   // vertical rhythm for one setting row
     closeRect_ = RECT{S(W - 44), S(8), S(W - 12), S(40)};
     titleDragRect_ = RECT{0, 0, S(W - 52), S(48)};
 
-    int y = 56;
+    int y = 54;
     yCapture_ = y;
-    y += 18;
+    y += 20;
     rowMonitor_ = y;
     rcMonitorDD_ = RECT{S(132), S(y), S(W - 20), S(y + 32)};
     y += 40;
-    rcMode_ = RECT{S(20), S(y), S(W - 20), S(y + 36)};
-    y += 44;
+    rcMode_ = RECT{S(20), S(y), S(W - 20), S(y + 34)};
+    y += 42;
+    rowPickRegion_ = y;
     rcSubRow_ = RECT{S(132), S(y), S(W - 20), S(y + 32)};
     rcPickRegion_ = RECT{S(W - 20 - 84), S(y), S(W - 20), S(y + 32)};
-    y += 40;
+    y += 44;
 
-    y += 6;
+    divAudio_ = RECT{S(20), S(y), S(W - 20), S(y + 1)};
+    y += 12;
     yAudio_ = y;
-    y += 18;
+    y += 20;
+    rowSys_ = y;
     rcSysToggle_ = RECT{S(W - 20 - 44), S(y + 4), S(W - 20), S(y + 28)};
-    y += 40;
+    y += row;
+    rowMic_ = y;
     rcMicToggle_ = RECT{S(W - 20 - 44), S(y + 4), S(W - 20), S(y + 28)};
-    y += 40;
+    y += row;
     if (micAudio_) {
         rowMicDD_ = y;
         rcMicDD_ = RECT{S(132), S(y), S(W - 20), S(y + 32)};
@@ -274,10 +279,12 @@ void MainWindow::Relayout() {
         rowMicDD_ = 0;
         rcMicDD_ = RECT{0, 0, 0, 0};
     }
+    y += 2;
 
-    y += 6;
+    divVideo_ = RECT{S(20), S(y), S(W - 20), S(y + 1)};
+    y += 12;
     yVideo_ = y;
-    y += 18;
+    y += 20;
     rowFps_ = y;
     rcFps_ = RECT{S(132), S(y), S(W - 20), S(y + 32)};
     y += 40;
@@ -286,19 +293,21 @@ void MainWindow::Relayout() {
     y += 40;
     rowCursor_ = y;
     rcCursorToggle_ = RECT{S(W - 20 - 44), S(y + 4), S(W - 20), S(y + 28)};
-    y += 40;
+    y += row;
+    y += 2;
 
-    y += 6;
+    divSave_ = RECT{S(20), S(y), S(W - 20), S(y + 1)};
+    y += 12;
     ySave_ = y;
-    y += 18;
+    y += 20;
     rowDir_ = y;
     rcDirText_ = RECT{S(20), S(y), S(W - 20 - 84 - 10), S(y + 32)};
     rcChangeDir_ = RECT{S(W - 20 - 84), S(y), S(W - 20), S(y + 32)};
     y += 40;
 
-    y += 12;
-    rcStart_ = RECT{S(20), S(y), S(W - 20), S(y + 44)};
-    y += 44;
+    y += 14;
+    rcStart_ = RECT{S(20), S(y), S(W - 20), S(y + 46)};
+    y += 46;
 
     if (statusKind_ != 0) {
         y += 12;
@@ -318,10 +327,10 @@ void MainWindow::Relayout() {
         rcOpenFolder_ = RECT{0, 0, 0, 0};
     }
 
-    y += 12;
-    yFooter_ = y;
-    y += 16;
     y += 14;
+    yFooter_ = y;
+    y += 14;
+    y += 12;
 
     width_ = S(W);
     height_ = S(y);
@@ -380,7 +389,7 @@ void MainWindow::InvalidateAll() {
 
 void MainWindow::DrawSection(HDC dc, const std::wstring& label, int yLogical) {
     RECT r{S(20), S(yLogical), S(240), S(yLogical + 14)};
-    ui::DrawString(dc, label, r, ui::Theme::textMuted, fonts_.section, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+    ui::DrawString(dc, label, r, ui::Theme::textSecondary, fonts_.section, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
 }
 
 void MainWindow::DrawTitleBar(HDC dc) {
@@ -599,6 +608,7 @@ void MainWindow::Paint(HDC hdc) {
     }
 
     // ---- Audio ----
+    ui::FillRect(dc, divAudio_, ui::Theme::border);
     DrawSection(dc, L"오디오", yAudio_);
     {
         RECT labelRect{rcSysToggle_.left, rcSysToggle_.top, rcSysToggle_.right, rcSysToggle_.bottom};
@@ -621,6 +631,7 @@ void MainWindow::Paint(HDC hdc) {
     }
 
     // ---- Video ----
+    ui::FillRect(dc, divVideo_, ui::Theme::border);
     DrawSection(dc, L"비디오", yVideo_);
     rowLabel(L"프레임", rcFps_);
     DrawSegmented(dc, rcFps_, {L"30", L"60", L"120", L"144"}, fpsIndex_,
@@ -634,6 +645,7 @@ void MainWindow::Paint(HDC hdc) {
     }
 
     // ---- Save ----
+    ui::FillRect(dc, divSave_, ui::Theme::border);
     DrawSection(dc, L"저장 위치", ySave_);
     ui::DrawString(dc, saveDir_, rcDirText_, ui::Theme::textSecondary, fonts_.body,
                    DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_PATH_ELLIPSIS);
