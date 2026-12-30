@@ -6,9 +6,65 @@ Exits non-zero when a case fails or ffprobe disagrees with the in-app probe.
 """
 import json
 import os
+import shutil
 import subprocess
 import sys
 from fractions import Fraction
+
+
+def ffmpeg_binary(ffprobe_path):
+    exe = "ffmpeg.exe" if os.name == "nt" else "ffmpeg"
+    cand = os.path.join(os.path.dirname(ffprobe_path), exe)
+    if os.path.isfile(cand):
+        return cand
+    found = shutil.which("ffmpeg")
+    if found:
+        return found
+    # CI expands the ffmpeg zip (ffprobe + ffmpeg) into <repo>/ffmpeg.
+    roots = [os.getcwd(), os.path.dirname(os.path.dirname(os.path.abspath(__file__)))]
+    for root in roots:
+        base = os.path.join(root, "ffmpeg")
+        if not os.path.isdir(base):
+            continue
+        for dirpath, _dirs, files in os.walk(base):
+            if exe in files:
+                return os.path.join(dirpath, exe)
+    return None
+
+
+def orientation_means_rgb(ffmpeg_path, mp4, w, h):
+    """Decode the first video frame with ffmpeg as rgb24 and return mean RGB of the
+    top band (5-20% height) and bottom band (80-95% height), x within 20-80% width."""
+    cmd = [
+        ffmpeg_path, "-v", "error", "-i", mp4, "-frames:v", "1",
+        "-f", "rawvideo", "-pix_fmt", "rgb24", "-",
+    ]
+    out = subprocess.run(cmd, capture_output=True, check=False)
+    if out.returncode != 0:
+        raise RuntimeError(f"ffmpeg frame decode failed for {mp4}: {out.stderr.decode(errors='replace').strip()}")
+    frame = out.stdout
+    if len(frame) != w * h * 3:
+        raise RuntimeError(f"ffmpeg returned {len(frame)} bytes, expected {w * h * 3} ({w}x{h} rgb24)")
+
+    xa, xb = int(w * 0.20), int(w * 0.80)
+
+    def band_mean(y0, y1):
+        ya, yb = int(h * y0), int(h * y1)
+        sr = sg = sb = 0
+        n = 0
+        for y in range(ya, yb):
+            row = y * w * 3
+            for x in range(xa, xb):
+                i = row + x * 3
+                sr += frame[i]
+                sg += frame[i + 1]
+                sb += frame[i + 2]
+                n += 1
+        if n == 0:
+            return 0.0, 0.0, 0.0
+        return sr / n, sg / n, sb / n
+
+    return band_mean(0.05, 0.20), band_mean(0.80, 0.95)
 
 
 def ffprobe(ffprobe_path, mp4):
@@ -81,6 +137,33 @@ def main():
         dur_ms_expected = int(info.get("durationMs", 0))
         if dur_ms_expected and abs(vdur * 1000 - dur_ms_expected) > 200:
             failures.append(f"{name}: ffprobe video duration {vdur*1000:.0f}ms differs from in-app {dur_ms_expected}ms")
+
+        # Independent orientation cross-check with ffmpeg for the red-top / blue-bottom pattern.
+        if info.get("orient") == "red_top_blue_bottom":
+            ffmpeg_path = ffmpeg_binary(ffprobe_path)
+            if not ffmpeg_path:
+                failures.append(f"{name}: ffmpeg not found for orientation cross-check")
+            else:
+                try:
+                    vw, vh = int(v.get("width", 0)), int(v.get("height", 0))
+                    top, bottom = orientation_means_rgb(ffmpeg_path, mp4, vw, vh)
+                    top_red = top[0] > 150 and top[0] > top[2] + 80 and top[0] > top[1] + 80
+                    bottom_blue = bottom[2] > 150 and bottom[2] > bottom[0] + 80 and bottom[2] > bottom[1] + 80
+                    print(
+                        f"[ffmpeg]    orientation {name}: top RGB=({top[0]:.0f},{top[1]:.0f},{top[2]:.0f}) "
+                        f"bottom RGB=({bottom[0]:.0f},{bottom[1]:.0f},{bottom[2]:.0f}) "
+                        f"-> {'OK' if (top_red and bottom_blue) else 'WRONG'}"
+                    )
+                    if not top_red:
+                        failures.append(
+                            f"{name}: orientation top band is not red: RGB=({top[0]:.0f},{top[1]:.0f},{top[2]:.0f})"
+                        )
+                    if not bottom_blue:
+                        failures.append(
+                            f"{name}: orientation bottom band is not blue: RGB=({bottom[0]:.0f},{bottom[1]:.0f},{bottom[2]:.0f})"
+                        )
+                except Exception as e:  # noqa: BLE001
+                    failures.append(f"{name}: ffmpeg orientation check failed: {e}")
 
         want_audio = info.get("audioTrack") == "true"
         if want_audio:

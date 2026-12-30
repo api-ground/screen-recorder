@@ -24,8 +24,11 @@ cmake --build build --config Release
 
 Requires Visual Studio 2022 (MSVC) + Windows 10/11 SDK. CI: GitHub Actions `windows-latest`
 (`.github/workflows/build.yml`) builds, runs `ScreenRecorder.exe --selftest <dir>` (real MP4
-encode + Media Foundation probe + ffprobe cross-check), renders UI preview screenshots with
-`--preview <dir>`, and publishes the release.
+encode + Media Foundation probe + ffprobe cross-check, plus an orientation regression test that
+decodes the MP4 and asserts red stays on top and blue at the bottom for synthetic frames, DXGI
+Desktop Duplication capture and GDI BitBlt capture alike), renders UI preview screenshots with
+`--preview <dir>`, verifies streams + orientation independently with ffprobe/ffmpeg, and publishes
+the release.
 
 ## Architecture
 
@@ -42,6 +45,9 @@ encode + Media Foundation probe + ffprobe cross-check), renders UI preview scree
 
 ## Notes & limitations
 
+- Video frames are encoded top-down: RGB32 (`MFVideoFormat_RGB32`) with positive
+  `MF_MT_DEFAULT_STRIDE` (= `width * 4`), and both capture paths (DXGI Desktop Duplication, GDI
+  BitBlt) produce top-down BGRA buffers (row 0 = top of the image).
 - Actual recorded frame rate for high-FPS modes depends on desktop compositor updates and the
   CPU/GPU budget available to the software H.264 encoder: frames are duplicated to keep the
   requested constant frame rate when the desktop does not change faster.

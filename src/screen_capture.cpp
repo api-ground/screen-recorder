@@ -33,8 +33,9 @@ void ScreenCapturer::DestroyDxgiResources() {
     device_.Reset();
 }
 
-bool ScreenCapturer::Init(const RECT& rect, std::wstring& err) {
+bool ScreenCapturer::Init(const RECT& rect, std::wstring& err, bool forceGdi) {
     rect_ = MakeEvenRect(rect);
+    forceGdi_ = forceGdi;
     width_ = (int)(rect_.right - rect_.left);
     height_ = (int)(rect_.bottom - rect_.top);
     clean_.assign((size_t)width_ * (size_t)height_ * 4u, 0);
@@ -43,7 +44,7 @@ bool ScreenCapturer::Init(const RECT& rect, std::wstring& err) {
     BITMAPINFO bi{};
     bi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
     bi.bmiHeader.biWidth = width_;
-    bi.bmiHeader.biHeight = height_; // positive = bottom-up
+    bi.bmiHeader.biHeight = -height_; // negative = top-down (row 0 is the top row of the image)
     bi.bmiHeader.biPlanes = 1;
     bi.bmiHeader.biBitCount = 32;
     bi.bmiHeader.biCompression = BI_RGB;
@@ -77,6 +78,7 @@ bool ScreenCapturer::Init(const RECT& rect, std::wstring& err) {
 }
 
 bool ScreenCapturer::TryInitDxgi() {
+    if (forceGdi_) return false;
     if (dxgiTried_) return false;
     dxgiTried_ = true;
 
@@ -152,13 +154,8 @@ bool ScreenCapturer::TryInitDxgi() {
 }
 
 void ScreenCapturer::CopyCleanToDib() {
-    // clean_ is top-down, DIB is bottom-up
-    const size_t rowBytes = (size_t)width_ * 4u;
-    for (int y = 0; y < height_; y++) {
-        const BYTE* src = clean_.data() + (size_t)y * rowBytes;
-        BYTE* dst = bits_ + (size_t)(height_ - 1 - y) * rowBytes;
-        memcpy(dst, src, rowBytes);
-    }
+    // clean_ and the DIB are both top-down (row 0 = top of image): straight row-order copy.
+    memcpy(bits_, clean_.data(), (size_t)width_ * 4u * (size_t)height_);
 }
 
 bool ScreenCapturer::CursorMoved() const {
@@ -274,27 +271,50 @@ bool ScreenCapturer::Grab(bool showCursor) {
 void RenderSynthFrame(std::vector<BYTE>& buf, int w, int h, int frameIndex) {
     const size_t rowBytes = (size_t)w * 4u;
     if (buf.size() != rowBytes * (size_t)h) buf.assign(rowBytes * (size_t)h, 0);
-    // Background vertical gradient (bottom-up rows: row 0 = bottom of image)
+    // Top-down rows: row 0 = top of image.
+    // Orientation marker: solid red band on top, solid blue band at the bottom.
+    const int bandH = std::max(4, h / 4);
     for (int y = 0; y < h; y++) {
         BYTE* row = buf.data() + (size_t)y * rowBytes;
-        float t = (float)y / (float)std::max(1, h - 1);
-        BYTE b = (BYTE)(24 + 40 * t);
-        BYTE g = (BYTE)(24 + 18 * t);
-        BYTE r = (BYTE)(28 + 10 * t);
-        for (int x = 0; x < w; x++) {
-            row[x * 4 + 0] = b;
-            row[x * 4 + 1] = g;
-            row[x * 4 + 2] = r;
-            row[x * 4 + 3] = 255;
+        if (y < bandH) {
+            // pure red (BGRA)
+            for (int x = 0; x < w; x++) {
+                row[x * 4 + 0] = 0;
+                row[x * 4 + 1] = 0;
+                row[x * 4 + 2] = 255;
+                row[x * 4 + 3] = 255;
+            }
+        } else if (y >= h - bandH) {
+            // pure blue (BGRA)
+            for (int x = 0; x < w; x++) {
+                row[x * 4 + 0] = 255;
+                row[x * 4 + 1] = 0;
+                row[x * 4 + 2] = 0;
+                row[x * 4 + 3] = 255;
+            }
+        } else {
+            // Background vertical gradient between the marker bands
+            float t = (float)(y - bandH) / (float)std::max(1, h - 2 * bandH - 1);
+            BYTE b = (BYTE)(24 + 40 * t);
+            BYTE g = (BYTE)(24 + 18 * t);
+            BYTE r = (BYTE)(28 + 10 * t);
+            for (int x = 0; x < w; x++) {
+                row[x * 4 + 0] = b;
+                row[x * 4 + 1] = g;
+                row[x * 4 + 2] = r;
+                row[x * 4 + 3] = 255;
+            }
         }
     }
-    // Moving white block across the width (position depends on frame index)
+    // Moving white block across the middle band (position depends on frame index)
+    const int innerTop = bandH;
+    const int innerH = std::max(1, h - 2 * bandH);
     int blockW = std::max(32, w / 12);
-    int blockH = std::max(32, h / 8);
+    int blockH = std::max(16, innerH / 8);
     int span = std::max(1, w - blockW);
     int bx = (int)(((long long)frameIndex * 37) % span);
-    int by = (int)(((long long)frameIndex * 53) % std::max(1, h - blockH));
-    for (int y = by; y < by + blockH && y < h; y++) {
+    int by = innerTop + (int)(((long long)frameIndex * 53) % std::max(1, innerH - blockH));
+    for (int y = by; y < by + blockH && y < innerTop + innerH; y++) {
         BYTE* row = buf.data() + (size_t)y * rowBytes;
         for (int x = bx; x < bx + blockW && x < w; x++) {
             row[x * 4 + 0] = 240;
@@ -303,10 +323,10 @@ void RenderSynthFrame(std::vector<BYTE>& buf, int w, int h, int frameIndex) {
             row[x * 4 + 3] = 255;
         }
     }
-    // Red square in the corner blinking with frame parity (helps verify changing content)
-    int sq = std::max(16, std::min(w, h) / 16);
+    // Red square in the top corner of the inner area blinking with frame parity
+    int sq = std::max(12, std::min(w, innerH) / 16);
     int sx = (frameIndex / 4) % 2 == 0 ? sq : w - 2 * sq;
-    for (int y = sq; y < 2 * sq && y < h; y++) {
+    for (int y = innerTop + sq; y < innerTop + 2 * sq && y < innerTop + innerH; y++) {
         BYTE* row = buf.data() + (size_t)y * rowBytes;
         for (int x = sx; x < sx + sq && x < w; x++) {
             row[x * 4 + 0] = 77;

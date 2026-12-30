@@ -65,7 +65,9 @@ HRESULT Mp4Encoder::OpenInternal(const std::wstring& path, const EncoderConfig& 
     MFSetAttributeRatio(inV.Get(), MF_MT_FRAME_RATE, (UINT32)cfg.fps, 1);
     MFSetAttributeRatio(inV.Get(), MF_MT_PIXEL_ASPECT_RATIO, 1, 1);
     inV->SetUINT32(MF_MT_INTERLACE_MODE, MFVideoInterlace_Progressive);
-    inV->SetUINT32(MF_MT_DEFAULT_STRIDE, (UINT32)(cfg.width * 4)); // bottom-up DIB layout
+    // Per Media Foundation docs, MF_MT_DEFAULT_STRIDE is positive for top-down images and
+    // negative for bottom-up. Our buffers are top-down (row 0 = top row), so keep it positive.
+    inV->SetUINT32(MF_MT_DEFAULT_STRIDE, (UINT32)(cfg.width * 4));
     inV->SetUINT32(MF_MT_ALL_SAMPLES_INDEPENDENT, TRUE);
     hr = writer_->SetInputMediaType(videoIndex_, inV.Get(), nullptr);
     if (FAILED(hr)) return hr;

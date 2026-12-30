@@ -29,7 +29,8 @@ public:
     Mp4Encoder& operator=(const Mp4Encoder&) = delete;
 
     bool Open(const std::wstring& path, const EncoderConfig& cfg, EncoderInfo* info, std::wstring& err);
-    bool WriteVideo(const void* bgraBottomUp, LONGLONG time, LONGLONG duration);
+    // data: top-down BGRA (RGB32) frame, row 0 = top of image, tight stride width*4
+    bool WriteVideo(const void* bgraTopDown, LONGLONG time, LONGLONG duration);
     // pcm: interleaved stereo 16-bit at 48 kHz
     bool WriteAudio(const int16_t* pcm, int frames, LONGLONG time, LONGLONG duration);
     bool Finish(std::wstring& err);

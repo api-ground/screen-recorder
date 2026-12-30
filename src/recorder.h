@@ -17,6 +17,7 @@ struct RecorderConfig {
     int synthHeight = 0;
     bool disableAudio = false;   // encoder-only test
     bool forceSilentAudio = false; // selftest: mux an AAC track of silence without a device
+    bool forceGdi = false;         // selftest: skip DXGI Desktop Duplication, use GDI BitBlt
 };
 
 struct RecorderResult {

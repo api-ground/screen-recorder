@@ -103,7 +103,7 @@ void Recorder::Worker(RecorderConfig cfg) {
         if (!synthetic) {
             cap = std::make_unique<ScreenCapturer>();
             std::wstring initErr;
-            if (!cap->Init(cfg.rect, initErr)) {
+            if (!cap->Init(cfg.rect, initErr, cfg.forceGdi)) {
                 res.error = L"화면 캡처 초기화 실패: " + initErr;
                 break;
             }
